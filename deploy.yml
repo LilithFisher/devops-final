@@ -1,0 +1,50 @@
+- name: Deploy DevOps Final Stack
+  hosts: localhost
+  connection: local
+  become: true
+
+  tasks:
+    - name: Install required packages for Docker
+      apt:
+        name:
+          - ca-certificates
+          - curl
+          - gnupg
+        state: present
+        update_cache: true
+
+    - name: Check if Docker is installed
+      command: which docker
+      register: docker_installed
+      ignore_errors: true
+      changed_when: false
+
+    - name: Install Docker using official convenience script
+      shell: curl -fsSL https://docker.com | sh
+      when: docker_installed.rc != 0
+
+    - name: Ensure Docker service is started and enabled
+      service:
+        name: docker
+        state: started
+        enabled: true
+
+    - name: Create /opt/devops-final directory
+      file:
+        path: /opt/devops-final
+        state: directory
+        mode: '0755'
+
+    - name: Copy docker-compose.yml and prometheus.yml
+      copy:
+        src: "{{ item }}"
+        dest: "/opt/devops-final/{{ item }}"
+        mode: '0644'
+      loop:
+        - docker-compose.yml
+        - prometheus.yml
+
+    - name: Start stack with docker compose
+      community.docker.docker_compose_v2:
+        project_src: /opt/devops-final
+        state: present
